@@ -5,298 +5,205 @@ description: Work continuously toward a goal measured by a frozen eval or accept
 
 # Hill Climb
 
-A climb pushes one measured goal as far as the budget allows: faster, smaller,
-more accurate, more cases handled. The composer owns the loop and the
-scoreboard. Each step is a fresh conductor that makes one change; the composer
-scores it against a frozen measure and keeps it only if the score improved.
+A climb pushes one measured goal as far as the budget allows: faster,
+smaller, more accurate, more cases handled. You, the composer, own the loop
+and the scoreboard. Each step is a fresh conductor that makes one change; you
+score it against a frozen measure and keep it only if the score improved.
 Kept steps collect on one climb branch and reach the base branch in
-checkpoint PRs.
+checkpoint PRs. Use it when progress is a gradient ("hill climb on X",
+"make X as fast as you can"); a goal with a fixed end state is an ordinary
+task (write-issue skill, then conduct).
 
-Most climbs start from a short prompt ("make the cache client's cold start
-faster", "get the parser through as many of these fixtures as you can"),
-with no Linear issue. The climb becomes a local task, so it gets the same
-issue root, tester worktree, freeze, and recorded suite runs as any other
-work. A climb may also start from a Linear issue; it works the same way.
+## Rules
 
-The setup is most of the value. A climb against a vague goal or a measure
-that can be gamed produces confident, wasted work, so don't start stepping
-until steps 1 to 6 below are done and the human has agreed to them.
+- **No steps before setup.** A vague goal or a gameable measure produces
+  confident, wasted work. Don't launch a step until the human has agreed to
+  the goal, the measure, and the constraints, and the measure is frozen.
+- **The measure is the human's definition of better.** A tester writes it
+  without seeing any climb code; only a dispute the human decides changes it.
+- **Scores come from recorded runs.** Read each score from the
+  `acceptance-summary:` line of `mahler acceptance run`, never from memory or
+  a step's report.
+- **One step at a time,** each from the best commit so far. Keep a step only
+  when the guards held and the score beat the best by the margin; otherwise
+  reset the climb worktree to the best commit.
+- **Write `CLIMB.md` after every step,** before the next starts, so any
+  session can resume from it.
+- **Stay inside the constraints** the human set: budget, scope fences, and
+  who merges. Anything else needs their go-ahead.
 
-## Triggers
+## Set Up
 
-- "hill climb on X", "climb toward X", "keep improving X until ..."
-- "make X as fast / small / accurate as you can"
-- a goal with a number to push, or a set of cases to work through, that has
-  no fixed end state the human can name up front
+1. **Interview** (interview policy: one question at a time, each with your
+   recommendation; explore the code first). Agree on:
+   - **Goal:** one sentence, and why it matters now.
+   - **Measure:** what shows progress and which direction is better.
+     "Faster" isn't a measure; "p50 cold start of the cache client on the
+     bundled fixture, lower is better" is.
+   - **Guards:** what must not get worse (behavior, public interfaces,
+     memory, dependencies).
+   - **Target**, if any. Many climbs end on the budget instead.
+   - **Gaming:** how a step could raise the score without serving the goal
+     (special-casing the inputs, caching across runs), and how the measure
+     resists it.
+   - **Scope fences:** which repos and paths steps may change.
 
-A goal with a fixed, known end state is an ordinary task: write it with the
-write-issue skill and conduct it. Climb only when progress is a gradient.
+   Restate the agreed goal in a few lines before going on.
+2. **Choose the measure's form,** and say why:
+   - **Acceptance tests** when progress is behaviors, each present or not
+     (fixtures, edge cases). The score is target tests passing. Prefer it: it
+     is deterministic and can't regress silently.
+   - **An eval** when progress is a quantity (latency, size, accuracy over a
+     dataset). A judge model only when nothing measurable exists, with its
+     model and rubric pinned and each candidate scored several times.
 
-## Required Policies
+   Either form has guard tests. For a dataset eval, add a held-out split the
+   steps never see.
+3. **Agree on the constraints,** recommending these defaults:
+   - **Budget:** 20 steps or 4 hours, whichever comes first.
+   - **Plateau:** 5 rejected steps in a row end the climb.
+   - **Step tier:** `light`, escalating to `standard` on a plateau.
+   - **Checkpoints:** every 5 kept steps, and at the end.
+   - **Landing:** *branch only* (no pushes or PRs), *PRs the human merges*
+     (default), or *PRs the composer merges* within the merge policy. The
+     last is the human's Tier 2 go-ahead given up front; it never covers a PR
+     the merge policy sends to the human, or a Tier 3 guardrail.
+   - **Check-ins:** at each checkpoint, and whether the human will be away.
+     While they are, what needs a go-ahead the constraints don't give waits
+     in `CLIMB.md` under "Waiting on the Human", and the climb goes on.
+   - **Risk level,** with its reason; it sets review depth at checkpoints.
+4. **Write the task:** `mahler task climb-<slug> --task-file <task.json>`
+   with the write-issue skill (identifier `local-climb-<slug>`), or the
+   Linear issue the climb came from. Criteria: the target and the guards.
+   Protected areas: outside the scope fences, and the measure's files.
+   Create `CLIMB.md` from the template at the end of this skill.
+5. **Have a tester write the measure,** in climb mode (acceptance-test
+   skill), in `<issue root>/tests/<repo>`, on a different model from the
+   steps where the install allows. Its brief gives the goal, form, guards,
+   and gaming risks. Its command exits non-zero only when a guard fails, and
+   prints the score as its last `acceptance-summary:` line. A held-out split
+   goes in `tests/<repo>-holdout` with its own command.
+6. **Approve, freeze, baseline.** Show the human what the score measures and
+   the tester's criteria-to-tests table, and get their go-ahead. Freeze each
+   tester worktree (`mahler acceptance freeze --issue <ISSUE> --repo <repo>
+   --commit <sha> --run "<command>"`, plus `--worktree tests/<repo>-holdout`
+   for the split) and record each frozen commit in `CLIMB.md`. Run the
+   measure on the base branch three times, or as often as it affordably can.
+   Set the **margin**, the smallest gain that counts, at least the baseline's
+   spread; for a test count, one test.
 
-- judgment
-- interview
-- issue-selection
-- sub-agent-delegation
-- risk
-- verification
-- merge
-- workspace-safety
-- handoff
+## Climb
+
+7. **Step.** Launch one conductor in climb-step mode (conduct skill) on the
+   step tier. The first brief says to create `repos/<repo>` on the climb
+   branch (named by the branching policy, such as `<user>/<ISSUE>-climb`)
+   from the base branch. Each brief gives the goal, the measure's direction,
+   the scope fences, the best score and recent scores, what earlier steps
+   tried, the last run's breakdown (failing targets, or the eval's parts,
+   from its log in `.harness/issues/<ISSUE>/`), and one idea from `Ideas` in
+   `CLIMB.md` or room to choose one. Never the measure's source or held-out
+   results.
+8. **Score** the step's commit:
+   1. Reset each tester worktree to its frozen commit (`git -C <tests
+      worktree> reset --hard <frozen sha>`) so the run merges this candidate
+      alone, not the rejected ones before it.
+   2. Run `mahler acceptance run --issue <ISSUE> --tester`, without
+      `--branch`: it scores what `repos/<repo>` has checked out.
+   3. **Keep** it when the run passed (guards held), the score beat the best
+      by the margin, and, for tests, no target that passed before now fails
+      (check the run's log). It becomes the best.
+   4. **Reject** it otherwise: `git -C repos/<repo> reset --hard <best sha>`.
+      A gain inside the margin is noise. Score a noisy win twice before
+      keeping it.
+   5. Log the step in `CLIMB.md`: idea, commit, score, kept or why it lost.
+9. **Adjust.** Check the stop conditions. Don't start a step the remaining
+   budget can't finish (use the median step time). After half the plateau
+   limit, escalate the step tier or launch a read-only explore agent for new
+   ideas. If the held-out score falls while the main score rises, the climb
+   is overfitting: stop.
+10. **Checkpoint,** when the constraints call for one. Pause stepping, and
+    launch a conductor in issue mode to land the climb branch at `<sha>`
+    (score `<old>` to `<new>`) through the conduct skill's review and PR
+    steps. Its reviewer looks for changes that serve the measure rather
+    than the goal. Review fixes land on the climb branch, and you score them
+    again. Open the PR from `<climb branch>-cp<n>`, cut at the scored commit,
+    so stepping can resume. The PR claims the measured gain, not the target;
+    its verification record gives the recorded run and held-out score.
+    - A later checkpoint stacks on an open one (targets its branch). After
+      one merges, rebase the climb branch onto the base and score it again.
+    - *Branch only:* record the checkpoint's sha and score instead of a PR.
+    - Merge (merge skill) only under *PRs the composer merges*, and only what
+      the merge policy allows. Report to the human at each check-in: score
+      history, steps, PRs, what's next.
+11. **Finish** at a stop condition: land a final checkpoint for kept steps
+    no checkpoint covers, and report the baseline, best and held-out scores,
+    PRs, untried ideas, and why the climb stopped. Ask the human whether the
+    measure is worth keeping as a benchmark (see "Promoting Acceptance
+    Tests" in the verification policy).
+
+## Stop Conditions
+
+- the target is reached, the budget is spent, or the plateau limit is hit
+  after escalating
+- the held-out score falls while the main score rises
+- the measure is in dispute, or a guard fails on the base branch after a
+  checkpoint merges
+- a step needs something outside the scope fences or constraints, a Tier 2
+  go-ahead they don't give, or crosses Tier 3: record it under "Waiting on
+  the Human"
+- the human asks to stop: score the step in flight, write `CLIMB.md`, report
+
+**Disputes.** When anyone finds the measure rewards what the goal doesn't
+want, or misses a guard it needs, pause; the human decides. A changed
+measure is re-frozen with `--reason` and re-baselined, and the log starts a
+new section: scores across it aren't comparable.
+
+**Resuming.** Read `CLIMB.md` in `.harness/issues/<ISSUE>/`, check
+`repos/<repo>` is at the best commit, and continue. Spent budget stays
+spent: going past it needs the human's go-ahead.
 
 ## Allowed Commands
 
-- `mahler task <slug> --agent <agent> --task-file <task.json>` and
-  `mahler linear-template task`
-- `mahler acceptance freeze --workspace <workspace> --issue <ISSUE> --repo <repo> --commit <sha> [--run "<command>"] [--worktree tests/<dir>] [--reason "<why>"]`
-- `mahler acceptance run --workspace <workspace> --issue <ISSUE> --tester [--repo <repo>] [--branch <ref>]`
-- `mahler check --workspace <workspace> --issue <ISSUE> [--strict]`
-- `mahler capacity --workspace <workspace>`
-- `mahler decide --rule <rule> --description "<one line>" --reason "<why>" --issue <ISSUE> --agent <agent>`
-- `git -C <worktree> reset --hard <sha>`, only in the climb's own worktree and
-  tester worktrees, only as the Score step describes, and only while no
-  sub-agent is working in them
-- `git -C <worktree> branch <name> <sha>` to cut a checkpoint branch
-- read-only git, status, and diff commands
-- runtime-native agent launch for testers, climb-step conductors,
-  checkpoint conductors, and read-only explore agents
-- the merge skill's commands, only when the climb's constraints allow the
-  composer to merge
+- `mahler task`, `mahler linear-template task`, `mahler check`,
+  `mahler capacity`, `mahler decide`
+- `mahler acceptance freeze|run` for the climb's issue, as above
+- `git -C <worktree> reset --hard <sha>` in the climb worktree and tester
+  worktrees, only as Score describes and only while no sub-agent works in
+  them; `git -C <worktree> branch` to cut a checkpoint branch; read-only git
+- launching testers, climb-step and checkpoint conductors, and read-only
+  explore agents
+- the merge skill's commands, only under *PRs the composer merges*
 
-## Expected Inputs
-
-- The human's goal, usually a sentence or two in conversation
-- `.harness/decisions/INDEX.md` and the knowledge store's `INDEX.md`
-- `CLIMB.md` under `.harness/issues/<ISSUE>/`, when resuming a climb
-
-## Process
-
-### Set Up
-
-1. **Interview.** Follow the interview policy, one question at a time, with
-   your recommended answer for each. Explore the code first so you ask only
-   what it can't tell you. Reach a shared answer to:
-   - **The goal**, in one sentence, and why it matters now.
-   - **The measure:** what number or set of cases shows progress, and which
-     direction is better. "Faster" isn't a measure; "p50 cold start of the
-     cache client on the bundled fixture, lower is better" is.
-   - **The guards:** what must not get worse while the number moves (existing
-     behavior, public interfaces, memory, readability, a dependency budget).
-   - **Done:** a target score, if there is one. Many climbs have none and end
-     on the budget.
-   - **Overfitting:** how a step could raise the score without serving the
-     goal (special-casing the eval's inputs, caching across runs, trading an
-     unmeasured property), and how the measure will resist it.
-   - **Scope fences:** which repos and paths steps may change, and what is
-     off limits: protected areas, new dependencies, public API changes.
-
-   Restate the agreed goal back to the human in a few lines before going on.
-2. **Choose the measure's form.** Recommend one and say why:
-   - **Acceptance tests** when progress is a set of behaviors, each present or
-     not: fixtures to pass, edge cases to handle, error paths to cover. The
-     score is the number of target tests passing. Prefer this form: it is
-     deterministic, and a kept step can't regress silently.
-   - **An eval** when progress is a quantity: latency, size, throughput,
-     accuracy over a dataset, a cost. The score is a number with a direction,
-     printed by a script the tester writes. Use a judge model only when no
-     measurable proxy exists; then fix the judge's model and rubric in the
-     frozen files, score each candidate several times, and treat the judge's
-     spread as noise.
-
-   Either form has guard tests beside the score. For a dataset eval, also
-   agree on a held-out split the steps never see (see step 4).
-3. **Agree on the constraints.** Ask about each, recommend a default, and
-   record the answers in `CLIMB.md`:
-   - **Budget:** a wall-clock limit, a step limit, or both. Default: 20 steps
-     or 4 hours, whichever comes first.
-   - **Plateau:** how many rejected steps in a row end the climb. Default: 5,
-     after one tier escalation (see step 9).
-   - **Step tier:** the conductor tier for steps (delegate skill). Default
-     `light`, escalating to `standard` on a plateau.
-   - **Checkpoints:** when kept gains become a PR: every N kept steps, at
-     score thresholds, or only at the end. Default: every 5 kept steps and at
-     the end.
-   - **Landing:** one of
-     - *branch only:* no pushes or PRs; the human lands the climb branch;
-     - *PRs, the human merges* (the default);
-     - *PRs, the composer merges* what the merge policy allows. This is the
-       human's Tier 2 go-ahead for those merges, given up front. It never
-       covers a PR the merge policy sends to the human (labels, paths), and
-       never a Tier 3 guardrail.
-   - **Check-ins:** when to report to the human: each checkpoint (default),
-     every N steps, or only at the end; and whether the human will be away.
-     While the human is away, anything that needs a go-ahead the constraints
-     don't already give waits under "Waiting on the human" in `CLIMB.md`, and
-     the climb goes on where it can.
-   - **Risk level** of the climb task, with its reason (risk policy). It sets
-     the review depth at checkpoints.
-4. **Write the task.** Write a local task with the write-issue skill and
-   `mahler task climb-<slug> --task-file <task.json>` (identifier
-   `local-climb-<slug>`), or use the Linear issue the climb came from. The
-   description states the goal, the measure and its direction, and the
-   target. The acceptance criteria are the target and the guards; the
-   protected areas are the scope fences plus the measure's files. Then
-   create `CLIMB.md` from the template below.
-5. **Have a tester write the measure.** Launch a tester in climb mode (see
-   the acceptance-test skill) before any step runs, on a different model from
-   the step conductors where the install allows it. Its brief gives the
-   agreed goal, the measure's form, the guards, the overfitting risks, and
-   the worktree `<issue root>/tests/<repo>`. Its suite's command must:
-   - exit non-zero only when a guard fails, or when the measure itself
-     couldn't run;
-   - print the score as its last `acceptance-summary:` line, for example
-     `acceptance-summary: score=412ms p50 (lower is better); guards 14/14` or
-     `acceptance-summary: 31 of 48 targets pass; guards 9/9`.
-
-   For a held-out split, the tester writes it in a second worktree
-   (`tests/<repo>-holdout`) with its own command.
-6. **Approve, freeze, and take a baseline.** Show the human the tester's
-   criteria-to-tests table and what the score measures, and get their
-   go-ahead: the measure is their definition of better. Freeze each tester
-   worktree with `mahler acceptance freeze --issue <ISSUE> --repo <repo>
-   --commit <sha> --run "<command>"` (add `--worktree tests/<repo>-holdout`
-   for the held-out split), and record the commit each freeze prints in
-   `CLIMB.md`. Scoring runs against whatever `repos/<repo>` has checked out,
-   so pass no `--branch`. Run
-   the measure against the base branch three times, or as often as its cost
-   allows, and record the baseline and its spread. Set the **margin**: the
-   smallest gain that counts as real, at least the baseline's spread. A
-   deterministic test count needs no margin beyond one test.
-
-### Climb
-
-7. **Step.** Launch one conductor in climb-step mode (see the conduct skill)
-   on the step tier. The first step's brief also says to create the climb
-   worktree `repos/<repo>` on the climb branch (named by the branching
-   policy, for example `<user>/<ISSUE>-climb`) from the base branch.
-   Each brief gives:
-   - the goal, the measure's direction, and the scope fences;
-   - the current best score, the last few scores, and what each kept or
-     rejected step tried, so no idea is tried twice;
-   - what the last run showed: which target tests fail, or the eval's
-     breakdown, from its log in `.harness/issues/<ISSUE>/`. Never the
-     measure's source, and never held-out results;
-   - one idea to try, from the `Ideas` list in `CLIMB.md`, or room to choose
-     one when the list is empty.
-
-   Steps run one at a time: each starts from the best commit so far.
-8. **Score.** When the step reports its commit:
-   1. Reset each tester worktree to its frozen commit (`git -C
-      <tests worktree> reset --hard <frozen sha>`), so the run merges this
-      candidate alone and none of the rejected ones before it. The tester
-      worktrees are scratch, and the reset leaves the frozen files as frozen.
-   2. Run `mahler acceptance run --issue <ISSUE> --tester`. Read the score
-      from the `acceptance-summary:` line it prints. Never type a score from
-      memory or from the step's report.
-   3. **Keep** the step when the guards held (the run passed) and the score
-      beat the best by at least the margin. For acceptance tests, also check
-      in the run's log that no target test that passed before now fails. A
-      kept step's commit becomes the best.
-   4. **Reject** it otherwise: reset the climb worktree to the best commit
-      (`git -C repos/<repo> reset --hard <best sha>`). The rejected commit
-      stays in the log, with its sha and why it lost.
-   5. Write the row in `CLIMB.md` before launching the next step, so a new
-      session can resume from it.
-
-   A score that moves inside the margin is noise: reject it. When a judge
-   model or a timing measure is noisy, score a candidate that looks like a
-   win again before keeping it.
-9. **Adjust.** After each step, check the stop conditions and the budget,
-   and don't start a step the remaining time can't finish (use the median
-   step time in the log). When steps keep losing:
-   - after half the plateau limit, escalate the step tier one level, or
-     launch a read-only explore agent to propose new ideas from the code and
-     the log;
-   - at the plateau limit, stop and report.
-
-   If the held-out score falls while the main score rises, the climb is
-   overfitting: stop and report.
-10. **Checkpoint.** When the constraints call for one, pause stepping and
-    land the gains:
-    1. Launch a conductor in issue mode on the climb task, objective "land
-       checkpoint N of the climb: the climb branch at `<sha>`, score `<old>`
-       to `<new>`". It runs the conduct skill's review and PR steps, with
-       the reviewer's tier from the risk level and its brief asking it to
-       look for changes that serve the measure rather than the goal. Review
-       fixes land on the climb branch, and the composer scores them again:
-       they may not cost the gains or break a guard.
-    2. Cut `<climb branch>-cp<n>` at the scored commit and open the PR from
-       it, so the climb branch can move on. A PR claims the measured
-       improvement, not the climb's target; its verification record gives the
-       recorded run (score and guards) and the held-out score.
-    3. Under *branch only*, skip the PR: record the checkpoint's sha and
-       score for the human instead.
-    4. The next checkpoint stacks on this one while it is open (its PR
-       targets `<climb branch>-cp<n>`). After one merges, rebase the climb
-       branch onto the base branch and score it again before the next step.
-    5. Merge with the merge skill only under *PRs, the composer merges*, and
-       only what the merge policy allows; hand the rest to the human with
-       the verification record.
-    6. Report to the human when the check-ins say so: score history, kept
-       and rejected steps, PR links, and what the climb will try next.
-11. **Finish.** At a stop condition: land a final checkpoint when the climb
-    branch holds kept steps no checkpoint covers, then report the baseline,
-    the best score, the held-out score, the PRs, the ideas left untried, and
-    why the climb stopped. The tester's suite is discarded as usual; the
-    measure itself may be worth keeping as a benchmark, so ask the human
-    (see "Promoting Acceptance Tests" in the verification policy).
-
-### Disputes About the Measure
-
-When a step, a reviewer, or you find that the measure rewards something the
-goal doesn't want, or misses a guard the goal needs, pause the climb. The
-measure is the human's definition of better, so the human decides. When the
-measure changes, the tester changes it, you freeze again with `--reason`,
-and you take a new baseline: scores before and after aren't comparable, so
-the log starts a new section.
-
-### Resuming
-
-`CLIMB.md` holds everything a later session needs: the agreed goal,
-constraints, frozen commits, baseline, best commit, and every step. Resume
-by reading it, checking that the climb worktree is at the best commit, and
-continuing from the next step. Spent budget stays spent: a climb resumed
-after its wall-clock limit needs the human's go-ahead for more.
+Required policies: judgment, interview, issue-selection,
+sub-agent-delegation, risk, verification, merge, workspace-safety, handoff.
 
 ## CLIMB.md Template
 
 ```md
 # Climb: <goal in a few words>
 
-- Composer: <agent>
-- Task: <ISSUE> (<local task or Linear URL>)
-- Risk: <level>: <reason>
-- Climb branch: <climb branch> in repos/<repo>, from <base branch>
+- Task: <ISSUE>; risk <level>: <reason>
+- Climb branch: <branch> in repos/<repo>, from <base>
 
 ## Goal
 
-<!-- The agreed goal, in one or two sentences. -->
-
 ## Measure
 
-- Form: acceptance tests | eval
-- Score: <what it measures>, <higher | lower> is better
-- Target: <score>, or none
-- Guards: <what must not get worse>
-- Overfitting risks: <how a step could game it, and what resists it>
-- Held-out split: <worktree, or none>
-- Frozen: tests/<repo> at <sha>; tests/<repo>-holdout at <sha>
-- Baseline: <score> (spread <n> over <k> runs)
-- Margin: <smallest gain that counts>
+- Form: tests | eval; score: <what>, <higher | lower> is better
+- Target: <score | none>; margin: <n>
+- Guards: <list>; gaming risks: <list>
+- Frozen: tests/<repo> at <sha>; holdout: <worktree at sha | none>
+- Baseline: <score>, spread <n> over <k> runs
 
 ## Constraints
 
-- Budget: <steps> steps / <hours>, started <time>
-- Plateau: <n> rejected steps in a row
-- Step tier: <tier>, escalate to <tier>
-- Checkpoints: <rule>
-- Landing: branch only | PRs, the human merges | PRs, the composer merges
+- Budget: <steps> / <hours>, started <time>; plateau: <n>
+- Step tier: <tier> → <tier>; checkpoints: <rule>
+- Landing: branch only | PRs, human merges | PRs, composer merges
 - Check-ins: <rule>; human away: <yes | no>
-- Scope fences: <repos and paths steps may change; what is off limits>
+- Scope fences: <paths>
 
-## Best
-
-- Commit: <sha>, score <score>, step <n>
+## Best: <sha>, score <score>, step <n>
 
 ## Steps
 
@@ -310,42 +217,7 @@ after its wall-clock limit needs the human's go-ahead for more.
 
 ## Ideas
 
-- [ ] <untried idea>
-
 ## Waiting on the Human
 
--
-
 ## Decisions
-
-| Decision | Approved by | Reason |
-|---|---|---|
 ```
-
-## Required Outputs
-
-- A local task (or the Linear issue) for the climb, with the measure and the
-  guards as its criteria
-- A frozen measure, approved by the human, and a recorded baseline
-- A current `CLIMB.md`, written after every step
-- Checkpoint PRs, or checkpoint commits under *branch only*, each with its
-  recorded score
-- Reports to the human at each check-in, and a final report
-- Workflow deviations recorded in `CLIMB.md` or the task's `HANDOFF.md`; a
-  ledger note only when the reason generalizes
-
-## Stop Conditions
-
-- the target score is reached
-- the budget is spent, or the next step can't finish inside it
-- the plateau limit is reached after the tier escalation
-- the held-out score falls while the main score rises
-- the measure is in dispute: wait for the human
-- a guard fails on the base branch after a checkpoint merges
-- a step needs to change something outside the scope fences, or to add what
-  the constraints rule out: ask the human
-- the next step crosses a Tier 3 boundary, or needs a Tier 2 go-ahead the
-  constraints don't give: record it under "Waiting on the Human" and stop
-  that line of work
-- the human asks to stop: finish the step in flight, score it, write
-  `CLIMB.md`, and report

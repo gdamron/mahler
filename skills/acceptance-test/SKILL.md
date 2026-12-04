@@ -1,6 +1,6 @@
 ---
 name: acceptance-test
-description: Write acceptance tests from the spec alone, for one issue or for a project's criteria, without reading the implementation.
+description: Write acceptance tests from the spec alone, for one issue, for a project's criteria, or as the measure a hill climb is scored against, without reading the implementation.
 ---
 
 # Acceptance Test
@@ -9,13 +9,14 @@ The tester writes tests that say what "done" means, from the spec, before or
 beside the implementation. Its value is independence: it never sees how the
 code was written, so its tests can't share the implementer's blind spots. A
 conductor launches it for medium- and high-risk issues; a composer launches it
-in project mode.
+in project mode, and in climb mode for a hill climb's measure.
 
 ## Triggers
 
 - a tester brief from a conductor or composer
 - "write acceptance tests for this issue"
 - "write the acceptance suite for this project"
+- a composer brief for a climb's measure (climb mode)
 
 ## Required Policies
 
@@ -35,12 +36,15 @@ commit, or handoff policies. Your parent owns them.
 
 ## Expected Inputs
 
-- The tester brief: mode (issue or project), the repo and worktree to write
-  in, the branch, and when to write (before or after implementation)
+- The tester brief: mode (issue, project, or climb), the repo and worktree
+  to write in, the branch, and when to write (before or after
+  implementation)
 - Issue mode: `TASK.md` (its acceptance criteria, non-goals, and protected
   areas) and the project's `CRITERIA.md` when there is one
 - Project mode: `<acceptance.path>/projects/<slug>/CRITERIA.md` in the
   acceptance repo
+- Climb mode: `TASK.md`, and the brief's goal, measure form, guards, and
+  overfitting risks
 
 ## What You May Read
 
@@ -87,6 +91,39 @@ outside can observe) is not yours to test. List it under criteria you could
 not test; the implementer's tests and the reviewer cover it. If no criterion
 is reachable from outside, write nothing and report that.
 
+## Climb Mode
+
+When your brief says `climb mode`, you write the measure a composer's climb
+is scored against (see the hill-climb skill). Nobody has implemented
+anything yet, and you never see the steps. The bar above still holds, with
+these differences:
+
+- **The score.** Your suite's command prints the score as its last line
+  starting `acceptance-summary:`, with its direction, and the guard count:
+  `acceptance-summary: 31 of 48 targets pass; guards 9/9`, or
+  `acceptance-summary: score=412ms p50 (lower is better); guards 14/14`.
+  Write the small script that runs the tests or the eval and prints that
+  line, among your test files.
+- **Exit status is for guards.** The command exits non-zero only when a guard
+  test fails or the measure couldn't run. Target tests that fail lower the
+  score; they don't fail the command.
+- **Acceptance-test form:** one target test per case the goal names, plus
+  guard tests for the behavior the brief says must hold. Each must be able
+  to pass, so the score can rise one test at a time.
+- **Eval form:** measure what the brief names, through the outermost
+  surface, on fixed inputs, with fixed seeds and warm-up where timing is
+  involved. Run it several times and report its spread. With a judge model,
+  pin the model and the rubric in your files.
+- **Resist gaming.** For each overfitting risk the brief names, say how the
+  measure resists it (varied inputs, checks that the output is still right,
+  a held-out split) or that it can't.
+- **Held-out split.** When the brief asks for one, put it in the second
+  worktree the brief names, with its own command and the same summary line.
+  Never put held-out inputs in the main worktree.
+
+Report the baseline: run the command on the base branch and give its summary
+lines and spread.
+
 ## Process
 
 1. Read the brief and the spec, and the workspace's acceptance priorities
@@ -116,7 +153,7 @@ is reachable from outside, write nothing and report that.
    from your worktree. The suite is discarded after the change merges; the
    few tests with a stated reason to keep land as ordinary tests in PRs of
    their own.
-   - **Issue mode: don't push.** Your worktree shares its repository with the
+   - **Issue and climb mode: don't push.** Your worktree shares its repository with the
      conductor's `repos/<repo>` worktree (`git rev-parse --git-common-dir`
      prints the same path in both), so `mahler acceptance freeze` finds your
      commit without a fetch.

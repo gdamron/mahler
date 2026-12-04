@@ -16,6 +16,7 @@
   ],
   "deniedSkills": [
     "compose",
+    "hill-climb",
     "merge",
     "acceptance-test"
   ],

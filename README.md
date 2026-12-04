@@ -71,6 +71,15 @@ other roles pick one.
   would be more ceremony than the work needs. Agents write them with the
   `write-issue` skill, whose acceptance criteria a tester can check without
   seeing the code.
+- A composer can also **hill climb** toward a goal with no fixed end state
+  (faster, smaller, more cases passing), usually from a short prompt rather
+  than a Linear issue. It interviews the human until the goal, its measure,
+  and the guards are agreed, along with constraints such as the time budget
+  and whether it may merge. A tester writes the measure (acceptance tests or
+  an eval) without seeing the code, and it is frozen. Then one conductor at a
+  time makes a single change, the composer keeps it only if the recorded
+  score improves, and kept gains land in reviewed checkpoint PRs. The climb's
+  state lives in `CLIMB.md` beside the task's `HANDOFF.md`.
 - A PR is one deliverable that can be reverted on its own, with a short
   description, its verification record, and proof that it works (attached
   with `gh --attach`). Dependent PRs form a GitHub stack (`gh stack`) that

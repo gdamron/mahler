@@ -18,6 +18,10 @@ itself: one issue never needs a composer layer.
 - "run the backlog for project X"
 - a goal the human describes in conversation, without Linear
 
+A goal with no fixed end state, where progress is a score to push (faster,
+smaller, more cases passing), is a climb: follow the hill-climb skill
+instead.
+
 ## Required Policies
 
 - judgment

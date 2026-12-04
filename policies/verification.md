@@ -141,7 +141,10 @@ long it took. The output is kept in `.harness/issues/<ISSUE>/`.
 The merge goes one way only: the issue branch into the tester's branch, never
 the reverse. The worktrees share one repository, so the issue branch is
 already there without a fetch. Run again after each implementation change
-you want to test. At high risk the implementer works this way from the
+you want to test. Earlier merges stay in the tester's worktree; to score one
+candidate alone, as a hill climb does, add `--fresh`, which first resets each
+tester worktree to its frozen commit (and refuses if the tester has committed
+since the freeze). At high risk the implementer works this way from the
 start: the tests fail first, and it makes them pass without touching them.
 
 If the merge conflicts, the tester edited a file the implementation also

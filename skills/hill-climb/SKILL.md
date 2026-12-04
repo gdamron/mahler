@@ -104,18 +104,17 @@ task (write-issue skill, then conduct).
    `CLIMB.md` or room to choose one. Never the measure's source or held-out
    results.
 8. **Score** the step's commit:
-   1. Reset each tester worktree to its frozen commit (`git -C <tests
-      worktree> reset --hard <frozen sha>`) so the run merges this candidate
-      alone, not the rejected ones before it.
-   2. Run `mahler acceptance run --issue <ISSUE> --tester`, without
-      `--branch`: it scores what `repos/<repo>` has checked out.
-   3. **Keep** it when the run passed (guards held), the score beat the best
+   1. Run `mahler acceptance run --issue <ISSUE> --tester --fresh`, without
+      `--branch`: it scores what `repos/<repo>` has checked out. `--fresh`
+      resets each tester worktree to its frozen commit before merging, so the
+      run scores this candidate alone, not the rejected ones before it.
+   2. **Keep** it when the run passed (guards held), the score beat the best
       by the margin, and, for tests, no target that passed before now fails
       (check the run's log). It becomes the best.
-   4. **Reject** it otherwise: `git -C repos/<repo> reset --hard <best sha>`.
+   3. **Reject** it otherwise: `git -C repos/<repo> reset --hard <best sha>`.
       A gain inside the margin is noise. Score a noisy win twice before
       keeping it.
-   5. Log the step in `CLIMB.md`: idea, commit, score, kept or why it lost.
+   4. Log the step in `CLIMB.md`: idea, commit, score, kept or why it lost.
 9. **Adjust.** Check the stop conditions. Don't start a step the remaining
    budget can't finish (use the median step time). After half the plateau
    limit, escalate the step tier or launch a read-only explore agent for new
@@ -167,9 +166,9 @@ spent: going past it needs the human's go-ahead.
 - `mahler task`, `mahler linear-template task`, `mahler check`,
   `mahler capacity`, `mahler decide`
 - `mahler acceptance freeze|run` for the climb's issue, as above
-- `git -C <worktree> reset --hard <sha>` in the climb worktree and tester
-  worktrees, only as Score describes and only while no sub-agent works in
-  them; `git -C <worktree> branch` to cut a checkpoint branch; read-only git
+- `git -C repos/<repo> reset --hard <sha>` in the climb worktree only, only
+  as Score describes and only while no sub-agent works in it;
+  `git -C <worktree> branch` to cut a checkpoint branch; read-only git
 - launching testers, climb-step and checkpoint conductors, and read-only
   explore agents
 - the merge skill's commands, only under *PRs the composer merges*

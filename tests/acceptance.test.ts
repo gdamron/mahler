@@ -631,3 +631,77 @@ test("an issue with a freeze in repos/ keeps it there when a tester worktree exi
   assert.equal(explicit.status, 0, explicit.stderr);
   assert.deepEqual(readRecord(workspace).frozen.map((set: { worktree: string }) => set.worktree).sort(), ["app", "tests/app"]);
 });
+
+test("acceptance run --tester --fresh scores the implementation alone, without earlier runs' merges", () => {
+  const { workspace, app, worktree } = setup();
+  const tests = testerWorktree(workspace, app);
+  const freeze = ["acceptance", "freeze", "--workspace", workspace, "--issue", "MAH-1", "--repo", "app", "--commit", "tests"];
+  assert.equal(run(freeze).status, 0);
+  const frozenAt = git(app, "rev-parse", "tests");
+  // The suite reports whether a rejected candidate's file is in what it ran against.
+  editConfig(workspace, (config) => {
+    config.repos[0].acceptanceRun = "cat <files>; if [ -e rejected.txt ]; then echo 'acceptance-summary: carried'; else echo 'acceptance-summary: alone'; fi";
+  });
+  const suite = (...extra: string[]) => {
+    const result = spawnSync(cli[0], [cli[1], "acceptance", "run", "--workspace", workspace, "--issue", "MAH-1", "--tester", ...extra], {
+      encoding: "utf8",
+      env: gitEnv,
+    });
+    return { status: result.status, stdout: result.stdout, stderr: result.stderr };
+  };
+  const commit = (file: string) => {
+    writeFileSync(resolve(worktree, file), `${file}\n`);
+    git(worktree, "add", ".");
+    git(worktree, "commit", "-qm", file);
+  };
+
+  // A climb scores a candidate, rejects it, and resets the climb worktree before the next one.
+  const best = git(worktree, "rev-parse", "HEAD");
+  commit("rejected.txt");
+  assert.equal(suite().status, 0);
+  git(worktree, "reset", "-q", "--hard", best);
+  commit("candidate.txt");
+
+  // Without --fresh, the rejected candidate is still merged into the tester's worktree.
+  const stale = suite();
+  assert.equal(stale.status, 0, stale.stdout + stale.stderr);
+  assert.match(stale.stdout, /tester suite passed on \w{12}: carried/);
+  assert.equal(existsSync(resolve(tests, "rejected.txt")), true);
+  assert.equal("fresh" in testerRuns(workspace)[1], false);
+
+  // With --fresh, the run starts from the frozen commit and merges this candidate alone.
+  const fresh = suite("--fresh");
+  assert.equal(fresh.status, 0, fresh.stdout + fresh.stderr);
+  assert.match(fresh.stdout, /tester suite passed on \w{12}: alone/);
+  assert.equal(existsSync(resolve(tests, "rejected.txt")), false);
+  assert.equal(existsSync(resolve(tests, "candidate.txt")), true);
+  assert.equal(git(tests, "rev-parse", "HEAD^1"), frozenAt);
+  const [, , recorded] = testerRuns(workspace);
+  assert.equal(recorded.fresh, true);
+  assert.equal(recorded.commit, git(worktree, "rev-parse", "HEAD"));
+  assert.equal(recorded.summary, "alone");
+  // The frozen files are as frozen, so the check reports the pass.
+  assert.match(check(workspace).stdout, /ok {3}app \(tests\/app\): frozen suite passed on this tree .*: alone/);
+
+  // It refuses, as without --fresh, when the tester worktree has uncommitted or untracked changes.
+  writeFileSync(resolve(tests, "scratch.txt"), "untracked\n");
+  const dirty = suite("--fresh");
+  assert.notEqual(dirty.status, 0);
+  assert.match(dirty.stderr, /tests\/app has uncommitted or untracked changes/);
+  assert.equal(existsSync(resolve(tests, "scratch.txt")), true);
+
+  // It refuses to drop a commit the tester made since the freeze.
+  git(tests, "add", ".");
+  git(tests, "commit", "-qm", "tester helper");
+  const own = git(tests, "rev-parse", "HEAD");
+  const dropping = suite("--fresh");
+  assert.notEqual(dropping.status, 0);
+  assert.match(dropping.stderr, /would drop the tester's commits since: \w+ tester helper/);
+  assert.equal(git(tests, "rev-parse", "HEAD"), own);
+  assert.equal(testerRuns(workspace).length, 3);
+
+  // --fresh belongs to the tester's suite.
+  const project = run(["acceptance", "run", "--workspace", workspace, "--issue", "MAH-1", "--fresh"]);
+  assert.notEqual(project.status, 0);
+  assert.match(project.stderr, /use it with --tester/);
+});

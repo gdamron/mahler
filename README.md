@@ -116,7 +116,7 @@ mahler acceptance freeze --workspace /path/to/product-workspace --issue DEV-123 
 mahler acceptance freeze --workspace /path/to/product-workspace --project <slug> --repo <name> --commit <sha>
 mahler acceptance manifest --workspace /path/to/product-workspace --issue DEV-123 | --project <slug>
 mahler acceptance run --workspace /path/to/product-workspace --project <slug> [--issue DEV-123]
-mahler acceptance run --workspace /path/to/product-workspace --issue DEV-123 --tester [--repo <name>] [--branch <ref>]
+mahler acceptance run --workspace /path/to/product-workspace --issue DEV-123 --tester [--repo <name>] [--branch <ref>] [--fresh]
 mahler acceptance carry --workspace /path/to/product-workspace --issue DEV-123 --reason "<why>" [--repo <name>]
 mahler capacity --workspace /path/to/product-workspace
 mahler cleanup DEV-123 --workspace /path/to/product-workspace [--dry-run] [--remote]
@@ -183,7 +183,12 @@ instead: it merges the implementation into the tester's worktree, runs the
 repo's `acceptanceRun` command there (or the issue's own, recorded with
 `acceptance freeze --run`), and records the commit and tree it ran against,
 pass or fail, the duration, and the suite's `acceptance-summary:` line when it
-prints one. `mahler acceptance carry --issue DEV-123 --reason "<why>"` carries
+prints one. Merges into the tester's worktree are never undone, so each run's
+implementation stays there; `--fresh` first resets each tester worktree to its
+frozen commit, so the run scores only the implementation as it is now (a hill
+climb uses it so rejected candidates don't carry into the next score). It
+refuses when that would drop a commit the tester made since the freeze.
+`mahler acceptance carry --issue DEV-123 --reason "<why>"` carries
 the last pass to the implementation as it is now without another run, for a
 change that can't affect the suite; the check prints the reason, and only the
 composer uses it.

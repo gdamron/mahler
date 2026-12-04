@@ -69,6 +69,9 @@ export function acceptance(action: string, flags: Flags): void {
     console.log(`Revision manifest written: ${path}`);
     return;
   }
+  if (action === "run" && flags.fresh === true && flags.tester !== true) {
+    throw new Error("--fresh resets an issue's tester worktrees before their suite runs: use it with --tester.");
+  }
   if (action === "run") return flags.tester === true ? runTester(workspace, config, flags) : run(workspace, config, flags);
   if (action === "carry") return carry(workspace, config, flags);
   throw new Error(
@@ -438,6 +441,8 @@ export interface TesterRun {
   ms: number;
   /** The suite's own summary line, when it printed one. */
   summary?: string;
+  /** Set when `--fresh` reset the tester worktree to its frozen commit first. */
+  fresh?: boolean;
 }
 
 /**
@@ -447,6 +452,12 @@ export interface TesterRun {
  * the frozen files are unchanged, run the suite's command there, and record
  * what it ran against. Pass and fail come from the command's exit status, and
  * counts from the summary line it prints, never from the agent.
+ *
+ * Merges are never undone, so each run's implementation stays in the tester
+ * worktree. With `--fresh`, each tester worktree is first reset to its frozen
+ * commit, so the run scores exactly one implementation (a hill climb's
+ * rejected candidates don't carry into the next score). It refuses when that
+ * would drop a commit of the tester's own.
  */
 function runTester(workspace: string, config: HarnessConfig, flags: Flags): void {
   const issue = stringFlag(flags, "issue");
@@ -455,6 +466,7 @@ function runTester(workspace: string, config: HarnessConfig, flags: Flags): void
   const repoFilter = stringFlag(flags, "repo");
   if (repoFilter) repoNamed(config, repoFilter);
   const branchFlag = stringFlag(flags, "branch");
+  const fresh = flags.fresh === true;
   const reposRoot = issueReposRoot(workspace, config, issue);
   const meta = issuePaths(workspace, config, issue).meta;
   const suites = readRecord(meta).frozen.flatMap((set) => {
@@ -485,6 +497,7 @@ function runTester(workspace: string, config: HarnessConfig, flags: Flags): void
     if (gitOrThrow(cwd, ["status", "--porcelain", "--untracked-files=all"])) {
       throw new Error(`${key} has uncommitted or untracked changes. The suite runs on committed files: have the tester commit them, or remove them.`);
     }
+    if (fresh) resetToFrozen(cwd, key, set);
     const merged = spawnSync("git", ["merge", "--no-edit", "--quiet", target.commit], { cwd, encoding: "utf8" });
     if (merged.status !== 0) {
       spawnSync("git", ["merge", "--abort"], { cwd });
@@ -512,6 +525,7 @@ function runTester(workspace: string, config: HarnessConfig, flags: Flags): void
       passed,
       ms: Date.now() - began,
       ...(summary ? { summary } : {}),
+      ...(fresh ? { fresh: true } : {}),
     };
     recordEvent(workspace, config, issue, "acceptance-run", { suite: "tester", ...result });
     if (!passed) failures += 1;
@@ -524,6 +538,31 @@ function runTester(workspace: string, config: HarnessConfig, flags: Flags): void
     }
   }
   if (failures > 0) process.exit(1);
+}
+
+/**
+ * For `--fresh`: resets a tester worktree to the commit its suite was frozen
+ * at, dropping the implementations earlier runs merged in. The frozen files
+ * are compared by content, so this leaves them as frozen. Refuses when the
+ * frozen commit isn't on the worktree's branch, or when the tester committed
+ * since the freeze (a commit on the branch's own line that isn't a merge),
+ * since the reset would drop that work.
+ */
+function resetToFrozen(cwd: string, key: string, set: FrozenSet): void {
+  const frozen = set.commit.slice(0, 12);
+  const onBranch = spawnSync("git", ["merge-base", "--is-ancestor", set.commit, "HEAD"], { cwd });
+  if (onBranch.status !== 0) {
+    throw new Error(
+      `--fresh resets ${key} to its frozen commit ${frozen}, which isn't on the branch checked out there (was it rebased?). Freeze the tester's current commit, or run without --fresh.`,
+    );
+  }
+  const own = gitOrThrow(cwd, ["log", "--first-parent", "--no-merges", "--format=%h %s", `${set.commit}..HEAD`]);
+  if (own) {
+    throw new Error(
+      `--fresh resets ${key} to its frozen commit ${frozen}, which would drop the tester's commits since: ${own.split("\n").join("; ")}. Freeze them (with the reason), or run without --fresh.`,
+    );
+  }
+  gitOrThrow(cwd, ["reset", "--hard", "--quiet", set.commit]);
 }
 
 /**

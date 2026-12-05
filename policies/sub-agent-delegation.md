@@ -22,7 +22,9 @@ human
 ```
 
 A composer also launches a tester in project mode for a project's acceptance
-suite (see the verification policy).
+suite (see the verification policy). In a hill climb, the composer launches
+a tester in climb mode for the measure and one conductor in climb-step mode
+per step (see the hill-climb skill).
 
 - A human may task any level directly. A composer handed a single issue
   conducts it itself rather than adding a layer.

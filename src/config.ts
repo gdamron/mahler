@@ -55,6 +55,7 @@ export function defaultConfig(_workspace: string): HarnessConfig {
         role: "composer",
         skills: [
           "compose",
+          "hill-climb",
           "conduct",
           "delegate",
           "select-project-issue",
@@ -95,6 +96,7 @@ export function defaultConfig(_workspace: string): HarnessConfig {
         role: "composer",
         skills: [
           "compose",
+          "hill-climb",
           "conduct",
           "delegate",
           "select-project-issue",

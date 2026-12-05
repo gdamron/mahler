@@ -3,6 +3,7 @@
   "description": "Default agent and the primary interface to the human developer for multi-issue work: plans a project or set of issues, dispatches one conductor per issue, answers their escalations, merges PRs the merge policy allows, synthesizes results, and surfaces risks. Handles a single-issue prompt by conducting it directly rather than adding a layer. May approve and take Tier 2 actions, but never bypasses Tier 3 guardrails; those decisions go to the human.",
   "allowedSkills": [
     "compose",
+    "hill-climb",
     "conduct",
     "delegate",
     "select-project-issue",

@@ -1,6 +1,6 @@
 ---
 name: conduct
-description: Own one issue end to end — implement it directly by default, delegate slices to conductor sub-agents only when the issue warrants it, route the diff through a reviewer, and open the PRs. Also covers slice mode, when a parent conductor delegates one slice.
+description: Own one issue end to end — implement it directly by default, delegate slices to conductor sub-agents only when the issue warrants it, route the diff through a reviewer, and open the PRs. Also covers slice mode, when a parent conductor delegates one slice, and climb-step mode, when a composer's climb delegates one step.
 ---
 
 # Conduct
@@ -12,8 +12,9 @@ composer that dispatched it, the conductor that delegated its slice, or the
 human who tasked it directly.
 
 **In slice mode** (your brief says so), read only the "Slice Mode" section
-below and the three policies it names. The rest of this skill is for the
-conductor that owns the issue.
+below and the three policies it names; **in climb-step mode**, only the
+"Climb-Step Mode" section and the same three policies. The rest of this skill is for the conductor that
+owns the issue.
 
 ## Triggers
 
@@ -22,6 +23,7 @@ conductor that owns the issue.
 - "conduct ISSUE-123"
 - a composer brief assigning an issue
 - a conductor brief assigning a slice (slice mode)
+- a composer brief assigning one step of a climb (climb-step mode)
 
 ## Required Policies
 
@@ -227,6 +229,32 @@ nothing else here.
 
 Do not set up the issue, open PRs, write verification records, or delegate.
 Never edit frozen acceptance tests; report a test you think is wrong.
+
+## Climb-Step Mode
+
+When your brief says `climb step`, you make one change in a composer's climb
+(see the hill-climb skill). Read the workspace-safety, implementation, and
+commit policies, and nothing else here.
+
+1. Confirm the worktree and branch match the brief: `repos/<repo>` on
+   `<climb branch>`, at the commit the brief names. The first step's brief may
+   tell you to create that worktree and branch from the base branch. Stop if
+   anything else differs.
+2. Make the one change the brief describes, or one of your own choosing when
+   it leaves the idea to you, inside its scope fences. Aim at the goal, not
+   at the measure: never special-case the measure's inputs, detect that it is
+   running, or trade away something the brief names as a guard.
+3. Run `mahler check --path <worktree>`, and commit the change as one commit.
+   Don't push.
+4. Report the idea, the commit, checks run, what you expect it to do to the
+   score and why, ideas it suggested for later steps, and each process you
+   started and that it is stopped: the full report in the file your brief
+   names, and a reply of a few lines with its path.
+
+Don't open, read, or run the measure, and don't look in the tester worktrees;
+the composer scores your commit. Don't reset or rewrite the climb branch, open
+PRs, update `HANDOFF.md` or `CLIMB.md` beyond your own workflow deviations,
+or delegate.
 
 ## Required Outputs
 

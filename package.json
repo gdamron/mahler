@@ -1,6 +1,6 @@
 {
   "name": "mahler",
-  "version": "2026.11.5",
+  "version": "2026.12.0",
   "private": true,
   "description": "Human-orchestrated multi-agent workflow tool for issue-scoped workspaces.",
   "type": "module",

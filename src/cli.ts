@@ -195,9 +195,9 @@ const commands: Record<string, Command> = {
   },
   acceptance: {
     usage:
-      "mahler acceptance freeze|manifest|run|carry --workspace <path> (--issue <ISSUE> | --project <slug>) [--repo <name> --commit <sha|base..sha> [--worktree <dir>] [--reason <why>] [--drop <file>[,<file>...]] [--run <command>]] [--tester [--branch <ref>]] [--out <file>]; carry: --issue <ISSUE> --reason <why> [--repo <name>]",
+      "mahler acceptance freeze|manifest|run|carry --workspace <path> (--issue <ISSUE> | --project <slug>) [--repo <name> --commit <sha|base..sha> [--worktree <dir>] [--reason <why>] [--drop <file>[,<file>...]] [--run <command>]] [--tester [--branch <ref>] [--fresh]] [--out <file>]; carry: --issue <ISSUE> --reason <why> [--repo <name>]",
     summary:
-      "Freeze a tester's acceptance tests, write the revision manifest, or run the project acceptance suite (with --tester: an issue's frozen tester suite, recording the result).",
+      "Freeze a tester's acceptance tests, write the revision manifest, or run the project acceptance suite (with --tester: an issue's frozen tester suite, recording the result; --fresh first resets each tester worktree to its frozen commit, so earlier runs' merges don't carry in).",
     positionals: 1,
     flags: {
       ...workspace,
@@ -210,6 +210,7 @@ const commands: Record<string, Command> = {
       drop: "string",
       run: "string",
       tester: "boolean",
+      fresh: "boolean",
       branch: "string",
       out: "string",
     },

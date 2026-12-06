@@ -78,8 +78,8 @@ instead.
    each able to merge on its own, is often better split into several issues
    now than discovered as one long stack later.
 3. **Specify.** Write every new issue with the write-issue skill: a risk
-   label with its reason, and acceptance criteria a tester can check without
-   the code. Get the human's go-ahead on new issues before creating them in
+   label with its reason, acceptance criteria a tester can check without
+   the code, and what those criteria assume. Get the human's go-ahead on new issues before creating them in
    Linear. When an issue is underspecified, or issues share
    an interface, add a section under `Specifications` in `COMPOSITION.md`
    (clarified acceptance criteria, contracts between issues, non-goals) and
@@ -94,7 +94,9 @@ instead.
    <slug>`. Fill the traceability table in `COMPOSITION.md`: each criterion,
    the issues that serve it, and the tests that check it. A criterion no
    issue serves is a gap in the plan.
-4. **Dispatch.** Run `mahler capacity --workspace <workspace>` before each wave. For each issue in the
+4. **Dispatch.** Run a premise check on each issue in the wave first (see
+   "Premise Check" below), and fix what it finds in the issue.
+   Run `mahler capacity --workspace <workspace>` before each wave. For each issue in the
    current wave, up to `concurrency.maxIssueAgents` in `.harness/config.json`
    (and none while capacity reports `busy`; raising the cap is a recorded
    deviation), launch a conductor with a sub-agent brief built with the
@@ -201,6 +203,54 @@ current commit, update `HANDOFF.md` and report, without starting new review
 rounds. Then save state in `COMPOSITION.md`. A pause means wrapping work up
 cleanly, not leaving it half-merged: keep base branches releasable.
 
+## Premise Check
+
+An issue is written before the code it changes has settled: blockers merge,
+other issues move the same files, and the writer guessed where the code
+could not be read yet. A guess the conductor finds mid-flight costs a stop,
+a decision from you, and often a tester's suite frozen again. Found before
+dispatch it costs minutes.
+
+So before dispatching an issue, check it against the base branch as it is
+now. The check is read-only and takes about fifteen minutes. Do it
+yourself, or give it to a read-only sub-agent at the light or standard tier
+(the delegate skill). It answers four questions:
+
+1. **Each assumption** in the issue's Assumes section: true, false, or
+   unknown, with the file that shows it.
+2. **Each criterion:** can it be read two ways? Name both readings.
+3. **Reach:** does the work need a change outside the repos the issue
+   names, in an area the issue protects, or one the risk policy lists as a
+   signal? If so, read the risk level again before dispatch.
+4. **Files:** which files will it edit, and which issues in flight edit the
+   same ones?
+
+What follows:
+
+- **All hold:** dispatch.
+- **A false assumption or a two-way criterion:** fix the issue first, and
+  note in it what it is now written against. You decide when the fix stays
+  inside the issue's outcome. The human decides when it changes scope or
+  product behavior. A failed premise that changes the deliverable means
+  splitting the issue.
+- **An unknown that reading can't settle:** a spike, whose deliverable is a
+  written finding (see the write-issue skill).
+- **Files shared with an issue in flight:** move one of the two to a later
+  wave, or name the shared files in both briefs.
+
+Record the result under the issue's `Specifications` section in
+`COMPOSITION.md`: the commit it was checked against, what it found, and
+what changed in the issue.
+
+The check earns the most on an issue written before its blockers merged,
+and on a later PR of an issue whose earlier PR changed the ground. Skip it
+only for an issue you wrote in this session against the current base
+branch, and record that you skipped it.
+
+It is a reading, so it has limits. It doesn't catch a bug in a tester's
+suite, and its own figures (a size estimate, a byte count) can be wrong:
+treat them as estimates.
+
 ## COMPOSITION.md Template
 
 ```md
@@ -232,6 +282,7 @@ cleanly, not leaving it half-merged: keep base branches releasable.
 
 ### <ISSUE>
 
+- Premise check: <commit checked against; what it found; what changed>
 - Clarified acceptance criteria:
 - Interfaces with other issues:
 - Non-goals:
@@ -253,6 +304,8 @@ cleanly, not leaving it half-merged: keep base branches releasable.
 ## Required Outputs
 
 - A current `COMPOSITION.md` under `.harness/projects/<slug>/`
+- A premise check recorded for each dispatched issue, or the reason it was
+  skipped
 - One conductor brief, with tier and reason, per dispatched issue
 - A synthesis report to the human
 - Workflow deviations recorded in the affected issue's `HANDOFF.md`, or in

@@ -48,7 +48,9 @@ dispute later; a missing one turns into behavior nobody tested.
    (see the risk policy). A project's risk label is the floor.
 7. **Dependencies:** blocking issues, and interfaces shared with other issues
    (put the shared contract in the composer's `Specifications`).
-8. **High risk only:** how the change ships and how it is undone.
+8. **Assumes:** what the criteria depend on that you did not confirm, and
+   what the issue was written against. See below.
+9. **High risk only:** how the change ships and how it is undone.
 
 ## Acceptance Criteria
 
@@ -79,6 +81,27 @@ code.
 | Handle upstream errors gracefully | When the rates API returns 503, `sync` retries twice, then exits 2 with `service unavailable` |
 | Make the parser faster | Parsing `fixtures/large.json` (10 MB) takes under 2 s in CI, and the output is byte-identical to before |
 
+## Assumes
+
+Criteria rest on facts about the code or the product: that a module can do
+something, that two sides already agree, that a limit has room. An issue is
+often written before those facts can be read, and a wrong one stops the
+implementer mid-flight. Say which ones you did not confirm.
+
+- **One line each, checkable by reading.** "The export job can resume a
+  partial file" can be checked; "export works as expected" can't.
+- **Only what you did not confirm.** A fact you read in the code is not an
+  assumption. Leave it out, or state it with the file that shows it.
+- **What the issue was written against:** the base branch's commit, or
+  "before `<blocker>` merged" when a blocker is still open. Put the second
+  in the issue's first line. Criteria written ahead of a blocker describe
+  code that doesn't exist yet, so they are corrected when it merges.
+- **"None" is an answer** for a small issue written against the code as it
+  is.
+
+The composer checks this section against the code before dispatch (the
+compose skill's premise check).
+
 ## Check Before Handing It On
 
 For each criterion:
@@ -92,6 +115,8 @@ For the whole issue:
 
 - Does meeting every criterion deliver the outcome in the title?
 - Is every criterion needed for that outcome?
+- Does every criterion rest only on what you confirmed, or on a line under
+  Assumes?
 
 ## Size
 

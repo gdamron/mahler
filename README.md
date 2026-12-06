@@ -70,7 +70,8 @@ other roles pick one.
   issue, or a local task (`mahler task`) agreed in conversation when Linear
   would be more ceremony than the work needs. Agents write them with the
   `write-issue` skill, whose acceptance criteria a tester can check without
-  seeing the code.
+  seeing the code. An issue states what its criteria assume, and the composer
+  checks that against the code before dispatching it.
 - A composer can also **hill climb** toward a goal with no fixed end state
   (faster, smaller, more cases passing), usually from a short prompt rather
   than a Linear issue. It interviews the human until the goal, its measure,

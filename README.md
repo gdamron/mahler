@@ -101,7 +101,7 @@ other roles pick one.
 ## Commands
 
 ```sh
-npm install -g https://github.com/gdamron/mahler/releases/download/v2026.12.0/mahler-2026.12.0.tgz   # pinned; see INSTALL.md
+npm install -g https://github.com/gdamron/mahler/releases/download/v2026.12.1/mahler-2026.12.1.tgz   # pinned; see INSTALL.md
 mahler --version
 mahler install /path/to/product-workspace --linear-assignee gonzo --linear-label agent
 mahler issue DEV-123 --workspace /path/to/product-workspace --agent codex

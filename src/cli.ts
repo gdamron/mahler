@@ -252,7 +252,7 @@ const commands: Record<string, Command> = {
   cleanup: {
     usage: "mahler cleanup <ISSUE> --workspace <path> [--dry-run] [--remote]",
     summary:
-      "Remove an issue's clean worktrees, tester worktrees included. Issue branches are kept; tester branches are deleted locally, and on their remote with --remote. --dry-run lists what would be removed.",
+      "Remove an issue's clean worktrees, tester worktrees included. Issue branches are kept; tester branches are deleted locally, and on their remote with --remote, only when named for the issue: a long-lived branch such as main, or a branch a tester branch was cut from, is never deleted. --dry-run lists what would be removed.",
     positionals: 1,
     flags: { ...workspace, "dry-run": "boolean", remote: "boolean" },
     run: (args) =>

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { spotlightFinding, spotlightIndexedCount } from "../src/spotlight.js";
+import { undeletable } from "../src/commands/cleanup.js";
 
 const git = (cwd: string, args: string[]) =>
   spawnSync("git", ["-C", cwd, ...args], { encoding: "utf8" });
@@ -259,4 +260,57 @@ test("spotlightFinding is ok at zero and warns with the fix otherwise", () => {
   assert.match(warn?.message ?? "", /1234 items under workspaces\//);
   assert.match(warn?.message ?? "", /Search Privacy/);
   assert.equal(spotlightFinding("/w/workspaces", "workspaces", undefined), undefined);
+});
+
+test("cleanup --remote never deletes the branch a tester branch was cut from", () => {
+  // A tester branch cut from `origin/main` tracks `main`: its upstream is not
+  // its own pushed branch, so neither main nor anything else goes.
+  const { workspace, app } = pushedTester();
+  assert.equal(git(app, ["push", "-q", "origin", "main"]).status, 0);
+  git(app, ["fetch", "-q", "origin"]);
+  const tests = resolve(workspace, "workspaces", "issues", "MAH-1", "tests", "app");
+  assert.equal(git(tests, ["branch", "-q", "--set-upstream-to", "origin/main"]).status, 0);
+
+  const dry = runCleanup(workspace, ["--dry-run", "--remote"]);
+  assert.match(dry.stdout, /its upstream origin\/main is never deleted \(it tracks origin\/main, not its own pushed branch\)/);
+
+  const result = runCleanup(workspace, ["--remote"]);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /tests\/app: removed \(branch mah-1-acceptance deleted, was at [0-9a-f]{12}; its upstream origin\/main is never deleted/);
+  const heads = git(app, ["ls-remote", "--heads", "origin"]).stdout;
+  assert.match(heads, /refs\/heads\/main/);
+  assert.match(heads, /refs\/heads\/mah-1-acceptance/);
+});
+
+test("cleanup keeps a tester worktree's branch when it is long-lived or named for no issue", () => {
+  const { workspace, app } = workspaceWithWorktrees();
+  const remote = resolve(workspace, "remote.git");
+  spawnSync("git", ["init", "-q", "--bare", remote]);
+  git(app, ["remote", "add", "origin", remote]);
+  const tests = resolve(workspace, "workspaces", "issues", "MAH-1", "tests");
+  mkdirSync(tests, { recursive: true });
+  for (const [dir, branch] of [["app", "release/2026"], ["app-other", "other-acceptance"]]) {
+    assert.equal(git(app, ["worktree", "add", "-q", "-b", branch, resolve(tests, dir), "main"]).status, 0);
+    assert.equal(git(resolve(tests, dir), ["push", "-q", "-u", "origin", branch]).status, 0);
+  }
+
+  const result = runCleanup(workspace, ["--remote"]);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /tests\/app: removed \(branch release\/2026 kept: release\/2026 is a long-lived branch\)/);
+  assert.match(result.stdout, /tests\/app-other: removed \(branch other-acceptance kept: other-acceptance is not named for MAH-1\)/);
+  assert.match(git(app, ["branch", "--list", "release/2026"]).stdout, /release\/2026/);
+  assert.match(git(app, ["branch", "--list", "other-acceptance"]).stdout, /other-acceptance/);
+  const heads = git(app, ["ls-remote", "--heads", "origin"]).stdout;
+  assert.match(heads, /refs\/heads\/release\/2026/);
+  assert.match(heads, /refs\/heads\/other-acceptance/);
+});
+
+test("undeletable refuses long-lived names and names for another issue", () => {
+  for (const name of ["main", "master", "trunk", "develop", "release/1.0", "releases/v2"]) {
+    assert.match(undeletable(name, "MAH-1") ?? "", /long-lived/);
+  }
+  assert.match(undeletable("mah-1-base", "MAH-1", ["mah-1-base"]) ?? "", /long-lived/);
+  assert.match(undeletable("mah-2-acceptance", "MAH-1") ?? "", /not named for MAH-1/);
+  assert.equal(undeletable("test/mah-1-acceptance", "MAH-1"), undefined);
+  assert.equal(undeletable("MAH-1-acceptance", "MAH-1"), undefined);
 });

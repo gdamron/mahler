@@ -16,7 +16,11 @@ import { listDirectories } from "../util.js";
  * keeping were promoted into it), so the branch is deleted whether or not
  * anything contains it, and its tip is printed for recovery. A worktree with
  * uncommitted or untracked changes is kept: only the human may discard work.
- * A tester branch's remote copy is deleted only with `--remote`. The issue's
+ * A tester branch's remote copy is deleted only with `--remote`, and only
+ * when it is the tester's own branch: the same name as the local branch, and
+ * named for the issue. A branch named for no issue, or a long-lived one
+ * (`main`, the remote's default, a release branch), is never deleted, locally
+ * or on a remote, whatever it tracks. The issue's
  * `reports/` dir (sub-agents' report files, working copies of what
  * `HANDOFF.md` records) goes once every worktree is gone.
  */
@@ -34,7 +38,7 @@ export function cleanup(identifier: string, flags: Flags): void {
   // the issue worktrees still have checked out.
   const findings = [
     ...listDirectories(testsDir).map((dir) =>
-      cleanupWorktree(workspace, resolve(testsDir, dir), dryRun, { remote }),
+      cleanupWorktree(workspace, resolve(testsDir, dir), dryRun, { remote, identifier }),
     ),
     ...issueDirs.map((dir) => cleanupWorktree(workspace, dir, dryRun)),
   ];
@@ -83,7 +87,12 @@ function reportFiles(dir: string): number {
  * Remove one worktree. `tester` marks a tester worktree: its local branch is
  * then deleted, and its remote branch too when `tester.remote` is set.
  */
-function cleanupWorktree(workspace: string, dir: string, dryRun: boolean, tester?: { remote: boolean }): Finding {
+function cleanupWorktree(
+  workspace: string,
+  dir: string,
+  dryRun: boolean,
+  tester?: { remote: boolean; identifier: string },
+): Finding {
   const label = relative(workspace, dir);
   const common = gitCommonDir(dir);
   if (!common) {
@@ -117,17 +126,34 @@ function cleanupWorktree(workspace: string, dir: string, dryRun: boolean, tester
   const unpushed = branch && !tester
     ? readGit(dir, ["log", "--oneline", branch, "--not", "--remotes"])
     : "";
-  const upstream = branch && tester ? testerUpstream(dir, branch) : undefined;
+  // A tester branch is deleted only when it is the tester's own: one named
+  // for no issue, or a long-lived one, stays, so a worktree that ended up on
+  // `main` never costs the human their main branch.
+  const keepLocal = branch && tester ? undeletable(branch, tester.identifier, protectedNames(dir)) : undefined;
+  const tracked = branch && tester && !keepLocal ? testerUpstream(dir, branch) : undefined;
+  // The remote branch goes only when it is the local branch pushed under the
+  // same name: a branch cut from `origin/main` tracks `main`, which is not the
+  // tester's to delete.
+  const keepRemote = tracked
+    ? tracked.branch !== branch
+      ? `it tracks ${tracked.label}, not its own pushed branch`
+      : undeletable(tracked.branch, tester!.identifier, protectedNames(dir, tracked.remote))
+    : undefined;
+  const upstream = keepRemote ? undefined : tracked;
   const tip = branch && tester ? readGit(dir, ["rev-parse", "--short=12", "HEAD"]) : "";
-  const remoteWord = upstream
+  const remoteWord = keepRemote
+    ? `; its upstream ${tracked!.label} is never deleted (${keepRemote})`
+    : upstream
     ? tester?.remote
       ? ` and ${upstream.label}`
       : `; its remote branch ${upstream.label} is left (pass --remote to delete it)`
     : "";
   const note = !branch
     ? ""
-    : tester
-      ? ` (branch ${branch}${tester.remote && upstream ? remoteWord : ""} would be deleted${tester.remote ? "" : remoteWord})`
+    : keepLocal
+      ? ` (branch ${branch} kept: ${keepLocal})`
+      : tester
+      ? ` (branch ${branch}${tester.remote && upstream ? remoteWord : ""} would be deleted${tester.remote && upstream ? "" : remoteWord})`
       : unpushed
         ? ` (branch ${branch} has commits on no remote; the branch is kept)`
         : ` (branch ${branch} kept)`;
@@ -143,7 +169,7 @@ function cleanupWorktree(workspace: string, dir: string, dryRun: boolean, tester
   if (result.status !== 0) {
     return { level: "error", message: `${label}: git worktree remove failed: ${result.stderr.trim()}` };
   }
-  if (!tester || !branch) {
+  if (!tester || !branch || keepLocal) {
     return { level: unpushed ? "warn" : "ok", message: `${label}: removed${note}` };
   }
   // -D, not -d: by design nothing contains a tester branch, least of all
@@ -171,6 +197,38 @@ function cleanupWorktree(workspace: string, dir: string, dryRun: boolean, tester
     remoteNote = `; remote branch ${upstream.label} deleted`;
   }
   return { level: "ok", message: `${label}: removed (branch ${branch} deleted, was at ${tip}${remoteNote})` };
+}
+
+/** Long-lived branch names that cleanup never deletes, in any repository. */
+const LONG_LIVED = new Set(["main", "master", "trunk", "develop", "development", "staging", "production", "gh-pages", "HEAD"]);
+
+/**
+ * Why `branch` must not be deleted, or undefined when it may: it must be
+ * named for the issue, and not be long-lived (a fixed name, a `release/` or
+ * `releases/` branch, or one of `extra`, such as the remote's default).
+ */
+export function undeletable(branch: string, identifier: string, extra: string[] = []): string | undefined {
+  if (LONG_LIVED.has(branch) || extra.includes(branch) || /^releases?\//.test(branch)) {
+    return `${branch} is a long-lived branch`;
+  }
+  if (!branch.toLowerCase().includes(identifier.toLowerCase())) {
+    return `${branch} is not named for ${identifier}`;
+  }
+  return undefined;
+}
+
+/**
+ * The default branches a repository names: `init.defaultBranch`, and with a
+ * remote, the branch its `HEAD` points at.
+ */
+function protectedNames(dir: string, remote?: string): string[] {
+  const names = [readGit(dir, ["config", "--get", "init.defaultBranch"])];
+  if (remote) {
+    const head = readGit(dir, ["symbolic-ref", "--quiet", `refs/remotes/${remote}/HEAD`]);
+    const prefix = `refs/remotes/${remote}/`;
+    if (head.startsWith(prefix)) names.push(head.slice(prefix.length));
+  }
+  return names.filter(Boolean);
 }
 
 /** A tester branch's configured upstream, when it tracks a branch on a remote. */

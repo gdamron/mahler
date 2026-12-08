@@ -216,7 +216,10 @@ worktrees under `tests/` included, keeping issue branches and the issue brief.
 Sub-agents' report files under `reports/` go once every worktree is gone.
 It deletes tester branches locally and prints each one's tip (nothing
 contains a tester branch, by design), and deletes a pushed one from its
-remote only with `--remote`. It refuses to remove
+remote only with `--remote`. It deletes only a tester's own branch, named for
+the issue and pushed under its own name: never `main`, the remote's default,
+a release branch, or the branch a tester branch was cut from and still
+tracks. It refuses to remove
 a worktree with uncommitted or untracked changes. Finished worktrees otherwise
 keep costing disk, and on macOS, Spotlight indexing; `mahler doctor` reports when Spotlight is indexing
 the worktree root (exclude it in System Settings → Spotlight → Search Privacy;

@@ -172,7 +172,7 @@ function cleanupWorktree(
   if (!tester || !branch || keepLocal) {
     // A tester branch kept for its name is left behind: say so. A long-lived
     // one was never the tester's to delete.
-    const leftBehind = keepLocal !== undefined && !keepLocal.includes("long-lived");
+    const leftBehind = keepLocal !== undefined && !keepLocal.endsWith(LONG_LIVED_REASON);
     return { level: unpushed || leftBehind ? "warn" : "ok", message: `${label}: removed${note}` };
   }
   // -D, not -d: by design nothing contains a tester branch, least of all
@@ -202,6 +202,9 @@ function cleanupWorktree(
   return { level: "ok", message: `${label}: removed (branch ${branch} deleted, was at ${tip}${remoteNote})` };
 }
 
+/** How `undeletable` ends its reason for a long-lived branch. */
+const LONG_LIVED_REASON = "is a long-lived branch";
+
 /** Long-lived branch names that cleanup never deletes, in any repository. */
 const LONG_LIVED = new Set(["main", "master", "trunk", "dev", "develop", "development", "staging", "production", "gh-pages", "HEAD"]);
 
@@ -212,7 +215,7 @@ const LONG_LIVED = new Set(["main", "master", "trunk", "dev", "develop", "develo
  */
 export function undeletable(branch: string, identifier: string, extra: string[] = []): string | undefined {
   if (LONG_LIVED.has(branch) || extra.includes(branch) || /^releases?\//.test(branch)) {
-    return `${branch} is a long-lived branch`;
+    return `${branch} ${LONG_LIVED_REASON}`;
   }
   if (!namedFor(branch, identifier)) {
     return `${branch} is not named for ${identifier}`;

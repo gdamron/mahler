@@ -20,9 +20,9 @@ import { listDirectories } from "../util.js";
  * when it is the tester's own branch: the same name as the local branch, and
  * named for the issue. A branch named for no issue, or a long-lived one
  * (`main`, the remote's default, a release branch), is never deleted, locally
- * or on a remote, whatever it tracks. The issue's
- * `reports/` dir (sub-agents' report files, working copies of what
- * `HANDOFF.md` records) goes once every worktree is gone.
+ * or on a remote, whatever it tracks. The issue's `reports/` dir (sub-agents'
+ * report files, working copies of what `HANDOFF.md` records) goes once every
+ * worktree is gone.
  */
 export function cleanup(identifier: string, flags: Flags): void {
   const workspace = workspaceFlag(flags);
@@ -144,19 +144,19 @@ function cleanupWorktree(
   const remoteWord = keepRemote
     ? `; its upstream ${tracked!.label} is never deleted (${keepRemote})`
     : upstream
-    ? tester?.remote
-      ? ` and ${upstream.label}`
-      : `; its remote branch ${upstream.label} is left (pass --remote to delete it)`
-    : "";
+      ? tester?.remote
+        ? ` and ${upstream.label}`
+        : `; its remote branch ${upstream.label} is left (pass --remote to delete it)`
+      : "";
   const note = !branch
     ? ""
     : keepLocal
       ? ` (branch ${branch} kept: ${keepLocal})`
       : tester
-      ? ` (branch ${branch}${tester.remote && upstream ? remoteWord : ""} would be deleted${tester.remote && upstream ? "" : remoteWord})`
-      : unpushed
-        ? ` (branch ${branch} has commits on no remote; the branch is kept)`
-        : ` (branch ${branch} kept)`;
+        ? ` (branch ${branch}${tester.remote && upstream ? remoteWord : ""} would be deleted${tester.remote && upstream ? "" : remoteWord})`
+        : unpushed
+          ? ` (branch ${branch} has commits on no remote; the branch is kept)`
+          : ` (branch ${branch} kept)`;
   if (dryRun) {
     return { level: "info", message: `${label}: would remove${note}` };
   }
@@ -170,7 +170,10 @@ function cleanupWorktree(
     return { level: "error", message: `${label}: git worktree remove failed: ${result.stderr.trim()}` };
   }
   if (!tester || !branch || keepLocal) {
-    return { level: unpushed ? "warn" : "ok", message: `${label}: removed${note}` };
+    // A tester branch kept for its name is left behind: say so. A long-lived
+    // one was never the tester's to delete.
+    const leftBehind = keepLocal !== undefined && !keepLocal.includes("long-lived");
+    return { level: unpushed || leftBehind ? "warn" : "ok", message: `${label}: removed${note}` };
   }
   // -D, not -d: by design nothing contains a tester branch, least of all
   // after a squash merge. The tip is printed so the suite can be recovered
@@ -211,10 +214,31 @@ export function undeletable(branch: string, identifier: string, extra: string[] 
   if (LONG_LIVED.has(branch) || extra.includes(branch) || /^releases?\//.test(branch)) {
     return `${branch} is a long-lived branch`;
   }
-  if (!branch.toLowerCase().includes(identifier.toLowerCase())) {
+  if (!namedFor(branch, identifier)) {
     return `${branch} is not named for ${identifier}`;
   }
   return undefined;
+}
+
+/**
+ * Whether `branch` carries the issue's name as a whole word: `MAH-1` matches
+ * `gonzo/mah-1-acceptance` but not `mah-10-acceptance`. A local task's
+ * `local-` prefix is optional, since its branches carry the bare slug.
+ */
+function namedFor(branch: string, identifier: string): boolean {
+  const lower = branch.toLowerCase();
+  const id = identifier.toLowerCase();
+  const names = id.startsWith("local-") ? [id, id.slice("local-".length)] : [id];
+  return names.some((name) => {
+    for (let at = lower.indexOf(name); at !== -1; at = lower.indexOf(name, at + 1)) {
+      const before = lower[at - 1];
+      const after = lower[at + name.length];
+      if ((before === undefined || !/[a-z0-9]/.test(before)) && (after === undefined || !/[a-z0-9]/.test(after))) {
+        return true;
+      }
+    }
+    return false;
+  });
 }
 
 /**

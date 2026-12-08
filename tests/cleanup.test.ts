@@ -296,8 +296,8 @@ test("cleanup keeps a tester worktree's branch when it is long-lived or named fo
 
   const result = runCleanup(workspace, ["--remote"]);
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.match(result.stdout, /tests\/app: removed \(branch release\/2026 kept: release\/2026 is a long-lived branch\)/);
-  assert.match(result.stdout, /tests\/app-other: removed \(branch other-acceptance kept: other-acceptance is not named for MAH-1\)/);
+  assert.match(result.stdout, /ok   workspaces\/issues\/MAH-1\/tests\/app: removed \(branch release\/2026 kept: release\/2026 is a long-lived branch\)/);
+  assert.match(result.stdout, /warn workspaces\/issues\/MAH-1\/tests\/app-other: removed \(branch other-acceptance kept: other-acceptance is not named for MAH-1\)/);
   assert.match(git(app, ["branch", "--list", "release/2026"]).stdout, /release\/2026/);
   assert.match(git(app, ["branch", "--list", "other-acceptance"]).stdout, /other-acceptance/);
   const heads = git(app, ["ls-remote", "--heads", "origin"]).stdout;
@@ -313,4 +313,9 @@ test("undeletable refuses long-lived names and names for another issue", () => {
   assert.match(undeletable("mah-2-acceptance", "MAH-1") ?? "", /not named for MAH-1/);
   assert.equal(undeletable("test/mah-1-acceptance", "MAH-1"), undefined);
   assert.equal(undeletable("MAH-1-acceptance", "MAH-1"), undefined);
+  assert.match(undeletable("mah-10-acceptance", "MAH-1") ?? "", /not named for MAH-1/);
+  // A local task's branches carry its bare slug.
+  assert.equal(undeletable("gonzo/cleanup-guard-acceptance", "local-cleanup-guard"), undefined);
+  assert.equal(undeletable("local-cleanup-guard-acceptance", "local-cleanup-guard"), undefined);
+  assert.match(undeletable("gonzo/cleanup-guardrail", "local-cleanup-guard") ?? "", /not named for/);
 });

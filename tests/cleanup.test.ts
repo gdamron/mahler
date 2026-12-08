@@ -306,7 +306,7 @@ test("cleanup keeps a tester worktree's branch when it is long-lived or named fo
 });
 
 test("undeletable refuses long-lived names and names for another issue", () => {
-  for (const name of ["main", "master", "trunk", "develop", "release/1.0", "releases/v2"]) {
+  for (const name of ["main", "master", "trunk", "dev", "develop", "release/1.0", "releases/v2"]) {
     assert.match(undeletable(name, "MAH-1") ?? "", /long-lived/);
   }
   assert.match(undeletable("mah-1-base", "MAH-1", ["mah-1-base"]) ?? "", /long-lived/);

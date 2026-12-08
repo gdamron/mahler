@@ -200,7 +200,7 @@ function cleanupWorktree(
 }
 
 /** Long-lived branch names that cleanup never deletes, in any repository. */
-const LONG_LIVED = new Set(["main", "master", "trunk", "develop", "development", "staging", "production", "gh-pages", "HEAD"]);
+const LONG_LIVED = new Set(["main", "master", "trunk", "dev", "develop", "development", "staging", "production", "gh-pages", "HEAD"]);
 
 /**
  * Why `branch` must not be deleted, or undefined when it may: it must be
